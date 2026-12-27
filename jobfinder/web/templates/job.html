@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% from "_macros.html" import deadline_pill, status_pill, apply_button %}
+{% block title %}{{ job.title }} · {{ job.company }}{% endblock %}
+{% block content %}
+<p><a href="/jobs">← All jobs</a></p>
+{% if saved %}<div class="flash ok">Saved.</div>{% endif %}
+{% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+
+<div class="panel">
+  <div style="display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; align-items:flex-start">
+    <div>
+      <h1 style="margin-bottom:4px">{{ job.title }}</h1>
+      <div class="muted">{{ job.company }}{% if job.location %} · {{ job.location }}{% endif %}{% if job.salary %} · {{ job.salary }}{% endif %}</div>
+      <div class="row" style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap">
+        {{ status_pill(job) }} {{ deadline_pill(job) }}
+        {% if job.fit_score is not none %}<span class="pill grey">fit {{ job.fit_score }}/100</span>{% endif %}
+        {% if job.needs_apply_info %}<span class="pill warn">needs apply info</span>{% endif %}
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      {{ apply_button(job, big=True) }}
+      {% if job.posting_url %}<a class="btn big" href="{{ job.posting_url }}" target="_blank" rel="noopener" data-tip="Opens the original job listing in a new tab.">View posting ↗</a>{% endif %}
+      {% if job.status in ['ready', 'lead', 'drafting', 'review', 'fact_check'] %}
+      <form class="inline" method="post" action="/jobs/{{ job.id }}/status">
+        <input type="hidden" name="status" value="applied"><button class="btn big" data-tip="Click after you've sent your application. The job moves to Applied and today's date is saved.">✓ I applied</button></form>
+      {% endif %}
+    </div>
+  </div>
+  {% if job.status == 'withdrawn' %}
+  <div class="attention" style="margin-top:12px"><b>You marked this job not interested{% if declined %} on {{ declined.ts|d }}{% endif %}.</b>
+    {% if declined and declined.reason %}Reason: {{ declined.reason }}{% endif %}
+    <form class="inline" method="post" action="/jobs/{{ job.id }}/restore"><button style="margin-left:10px" data-tip="Changed your mind? This puts the job back on your list.">↩ Put it back on my list</button></form></div>
+  {% elif job.status not in ['rejected', 'archived'] %}
+  <details id="decline" style="margin-top:12px; scroll-margin-top:200px" {{ 'open' if error }}>
+    <summary>✕ Not interested</summary>
+    <form method="post" action="/jobs/{{ job.id }}/decline" style="margin-top:10px">
+      <div class="form-grid">
+        <div><label>Why not?</label><select name="reason"><option value="">Choose a reason, or type your own</option>
+          {% for r in reasons %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></div>
+        <div class="wide"><label>In your own words (optional if you chose one above)</label><input name="details" maxlength="500"></div>
+      </div>
+      <div class="form-actions"><button class="primary" data-tip="The job, its files and your reason are all kept. It moves to the Not interested column, and you can bring it back any time.">Save as not interested</button></div>
+    </form>
+  </details>
+  {% endif %}
+  {% if job.needs_attention %}
+  <div class="attention" style="margin-top:12px">⚠ {{ job.needs_attention }}
+    <form class="inline" method="post" action="/jobs/{{ job.id }}/clear-attention"><button style="margin-left:10px" data-tip="Clear this note once you've taken care of it.">Done</button></form></div>
+  {% endif %}
+  {% if job.apply_instructions or job.apply_email %}
+  <div style="margin-top:12px" class="small">
+    <b>How to apply:</b> {{ METHOD_LABELS.get(job.apply_method, '') }}
+    {% if job.apply_email %} · send to <b>{{ job.apply_email }}</b>{% endif %}
+    {% if job.apply_subject %} · subject <b>{{ job.apply_subject }}</b>{% endif %}
+    {% if job.apply_instructions %}<br>📝 {{ job.apply_instructions }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="grid two">
+  <div>
+    <section class="panel" id="documents">
+      <h2>Resume</h2>
+      {% if resumes %}
+        {% for d in resumes|reverse %}
+        <div style="margin-bottom:6px"><a class="btn {{ 'primary' if loop.first }}" href="/documents/{{ d.id }}" data-tip="{{ 'Download the newest resume for this job (Word file).' if loop.first else 'Download an older version of this resume.' }}">⬇ {{ d.path.replace('\\', '/').split('/')[-1] }}</a>
+          <span class="muted small">from draft v{{ d.version }} · {{ d.created_at|dt }}</span></div>
+        {% endfor %}
+      {% else %}<div class="empty">No finished resume yet{% if job.status == 'lead' %}; this job is waiting in the queue{% endif %}.</div>{% endif %}
+
+      {% if drafts %}
+      <h2 style="margin-top:14px">Drafts &amp; checks</h2>
+      <table>
+        <tr><th>Draft</th><th>Fact check</th><th>Review</th></tr>
+        {% for d in drafts|reverse %}
+        <tr>
+          <td>v{{ d.version }}<br><span class="muted small">{{ d.created_at|dt }}</span></td>
+          <td>{% if d.fact_check_status == 'pass' %}<span class="pill green">passed</span>{% elif d.fact_check_status == 'fail' %}<span class="pill red">issues found</span>{% else %}<span class="muted">—</span>{% endif %}
+            {% if d.fact_check_notes %}<details><summary class="small">notes</summary><pre class="notes">{{ d.fact_check_notes }}</pre></details>{% endif %}</td>
+          <td>{% if d.review_score is not none %}<span class="pill grey">{{ d.review_score }}/100</span>{% else %}<span class="muted">—</span>{% endif %}
+            {% if d.review_notes %}<details><summary class="small">notes</summary><pre class="notes">{{ d.review_notes }}</pre></details>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h2>Edit details</h2>
+      <form method="post" action="/jobs/{{ job.id }}">
+        <div class="form-grid">
+          <div><label>Company</label><input name="company" value="{{ job.company or '' }}"></div>
+          <div><label>Job title</label><input name="title" value="{{ job.title or '' }}"></div>
+          <div><label>Status</label><select name="status">
+            {% for s in STATUSES %}<option value="{{ s }}" {{ 'selected' if s == job.status }}>{{ STATUS_LABELS[s] }}</option>{% endfor %}</select></div>
+          <div><label>Apply by (deadline)</label><input type="date" name="application_deadline" value="{{ (job.application_deadline or '')[:10] }}"></div>
+          <div><label>Location</label><input name="location" value="{{ job.location or '' }}"></div>
+          <div><label>Salary</label><input name="salary" value="{{ job.salary or '' }}"></div>
+          <div class="wide"><label>Link to posting</label><input name="posting_url" value="{{ job.posting_url or '' }}"></div>
+          <div><label>How to apply</label><select name="apply_method">
+            <option value="">—</option>
+            {% for m in APPLY_METHODS %}<option value="{{ m }}" {{ 'selected' if m == job.apply_method }}>{{ METHOD_LABELS[m] }}</option>{% endfor %}</select></div>
+          <div><label>Apply email</label><input name="apply_email" value="{{ job.apply_email or '' }}"></div>
+          <div><label>Email subject line</label><input name="apply_subject" value="{{ job.apply_subject or '' }}"></div>
+          <div><label>Contact person</label><input name="contact_name" value="{{ job.contact_name or '' }}"></div>
+          <div class="wide"><label>Where to submit (link)</label><input name="apply_url" value="{{ job.apply_url or '' }}"></div>
+          <div class="wide"><label>Application instructions</label><input name="apply_instructions" value="{{ job.apply_instructions or '' }}"></div>
+          <div><label>Date applied</label><input type="date" name="applied_at" value="{{ (job.applied_at or '')[:10] }}"></div>
+          <div><label>Fit score (0-100)</label><input type="number" min="0" max="100" name="fit_score" value="{{ job.fit_score if job.fit_score is not none else '' }}"></div>
+          <div class="wide"><label>My notes</label><textarea name="notes">{{ job.notes or '' }}</textarea></div>
+          <div class="wide"><label>Job description</label><textarea name="description" style="min-height:160px">{{ job.description or '' }}</textarea></div>
+        </div>
+        <div class="form-actions"><button class="primary" data-tip="Save everything you changed in the form above.">Save changes</button></div>
+      </form>
+    </section>
+  </div>
+  <script>if (location.hash === "#decline") { const d = document.getElementById("decline"); if (d) d.open = true; }</script>
+
+  <div>
+    <section class="panel" id="events">
+      <h2>Interviews &amp; dates</h2>
+      {% for e in job.events %}
+      <form class="item-form" method="post" action="/events/{{ e.id }}">
+        <input type="hidden" name="next" value="/jobs/{{ job.id }}#events">
+        <div class="form-grid" style="grid-template-columns: 1fr 1fr">
+          <div><label>Type</label><select name="type">{% for t in EVENT_TYPES %}<option value="{{ t }}" {{ 'selected' if t == e.type }}>{{ EVENT_LABELS[t] }}</option>{% endfor %}</select></div>
+          <div><label>Date</label><input type="date" name="date" value="{{ e.starts_at[:10] }}"></div>
+          <div><label>Time</label><input type="time" name="time" value="{{ e.starts_at[11:16] }}"></div>
+          <div><label>Where / link</label><input name="location" value="{{ e.location or '' }}"></div>
+          <div class="wide"><label>Notes</label><input name="notes" value="{{ e.notes or '' }}"></div>
+        </div>
+        <div class="form-actions"><button data-tip="Save changes to this interview or date.">Save</button>
+          <button class="danger" formaction="/events/{{ e.id }}/delete" data-tip="Remove this interview or date.">Delete</button></div>
+      </form>
+      {% endfor %}
+      <details {{ 'open' if not job.events }}>
+        <summary>+ Add interview or date</summary>
+        <form method="post" action="/jobs/{{ job.id }}/events" style="margin-top:10px">
+          <div class="form-grid" style="grid-template-columns: 1fr 1fr">
+            <div><label>Type</label><select name="type">{% for t in EVENT_TYPES %}<option value="{{ t }}">{{ EVENT_LABELS[t] }}</option>{% endfor %}</select></div>
+            <div><label>Date</label><input type="date" name="date" required></div>
+            <div><label>Time</label><input type="time" name="time"></div>
+            <div><label>Where / link</label><input name="location"></div>
+            <div class="wide"><label>Notes</label><input name="notes" placeholder="Who you're meeting, what to prepare"></div>
+          </div>
+          <div class="form-actions"><button class="primary" data-tip="Add this to the job. An interview or phone screen also moves the job to Interviewing and shows it under Coming up.">Add</button></div>
+        </form>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>Job folder</h2>
+      <div class="small muted" style="word-break:break-all">{{ job.folder_path }}</div>
+      <div style="margin-top:6px"><a href="/jobs/{{ job.id }}/file/posting.md">posting.md</a></div>
+    </section>
+
+    <section class="panel">
+      <h2>History</h2>
+      <ul class="activity">
+        {% for a in activity %}<li><span class="muted small">{{ a.ts|dt }}</span> · <b>{{ a.agent }}</b> {{ a.detail or a.action }}</li>{% endfor %}
+      </ul>
+    </section>
+
+    <form method="post" action="/jobs/{{ job.id }}/delete" onsubmit="return confirm('Delete this job and its records? The folder stays on disk.');">
+      <button class="danger" data-tip="Remove this job from your list for good. Files already saved on your computer are kept.">Delete this job</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledMcpjsonServers": ["jobfinder"],
+  "permissions": {
+    "allow": [
+      "mcp__jobfinder",
+      "WebSearch",
+      "WebFetch",
+      "Read",
+      "Glob",
+      "Grep",
+      "Write(jobs/**)",
+      "Edit(jobs/**)",
+      "Write(inbox/**)",
+      "Bash(.venv/Scripts/python.exe -m pytest*)",
+      "Bash(tools/setup.bat*)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Edit(data/**)",
+      "Write(data/**)"
+    ]
+  }
+}

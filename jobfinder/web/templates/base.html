@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}JobFinder{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%231f3a5f%22/></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">JobFinder</div>
+  <nav>
+    <a href="/" class="{{ 'on' if page == 'dashboard' }}">Dashboard</a>
+    <a href="/jobs" class="{{ 'on' if page == 'jobs' }}">Jobs</a>
+    <a href="/calendar" class="{{ 'on' if page == 'calendar' }}">Calendar</a>
+    <a href="/profile" class="{{ 'on' if page == 'profile' }}">My Profile</a>
+    <a href="/preferences" class="{{ 'on' if page == 'preferences' }}">What I'm Looking For</a>
+  </nav>
+  <span class="live" id="live-dot"></span>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<script src="/static/live.js"></script>
+<script src="/static/tips.js"></script>
+</body>
+</html>

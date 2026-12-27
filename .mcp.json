@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "jobfinder": {
+      "type": "stdio",
+      "command": ".venv/Scripts/python.exe",
+      "args": ["-m", "jobfinder.mcp_server"],
+      "env": {}
+    }
+  }
+}

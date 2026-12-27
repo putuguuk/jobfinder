@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import job_card, deadline_pill, status_pill, apply_button %}
+{% block title %}Jobs · JobFinder{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap">
+  <h1>Jobs</h1>
+  <form method="get" style="display:flex; gap:8px; align-items:center">
+    <input name="q" value="{{ q }}" placeholder="Search company or title" style="width:220px">
+    <select name="status" style="width:170px">
+      <option value="">All statuses</option>
+      {% for s in STATUSES %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ STATUS_LABELS[s] }}</option>{% endfor %}
+    </select>
+    <input type="hidden" name="view" value="{{ view }}">
+    <button data-tip="Show only jobs matching your search and the chosen status.">Filter</button>
+    <a class="btn" href="?view={{ 'list' if view == 'board' else 'board' }}&status={{ status }}&q={{ q }}" data-tip="{{ 'Switch to a simple table of all jobs.' if view == 'board' else 'Switch to columns grouped by stage.' }}">
+      {{ 'List view' if view == 'board' else 'Board view' }}</a>
+  </form>
+</div>
+
+{% if view == 'board' %}
+<div class="board">
+  {% for s in STATUSES if s != 'archived' or status == s %}
+  {% set items = jobs|selectattr('status', 'equalto', s)|list %}
+  {% if items or s in ['lead','drafting','review','fact_check','ready','applied','interviewing'] %}
+  <div class="col">
+    <h3>{{ STATUS_LABELS[s] }} ({{ items|length }})</h3>
+    {% for job in items %}{{ job_card(job, show_status=False, declined=declined.get(job.id)) }}{% endfor %}
+  </div>
+  {% endif %}
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">
+<table>
+  <tr><th>Job</th><th>Status</th><th>Deadline</th><th>Fit</th><th>Apply</th></tr>
+  {% for job in jobs %}
+  <tr>
+    <td><a href="/jobs/{{ job.id }}"><b>{{ job.title }}</b></a><br><span class="muted small">{{ job.company }}{% if job.location %} · {{ job.location }}{% endif %}</span></td>
+    <td>{{ status_pill(job) }}{% if job.id in declined and declined[job.id].reason %}<br><span class="muted small">{{ declined[job.id].reason }}</span>{% endif %}</td>
+    <td>{{ deadline_pill(job) }}</td>
+    <td>{{ job.fit_score if job.fit_score is not none else '' }}</td>
+    <td>{{ apply_button(job) }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="empty">No jobs yet.</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endif %}
+
+<details class="panel" style="margin-top:18px">
+  <summary>+ Add a job yourself</summary>
+  <form method="post" action="/jobs/new" style="margin-top:12px">
+    <div class="form-grid">
+      <div><label>Company *</label><input name="company" required></div>
+      <div><label>Job title *</label><input name="title" required></div>
+      <div><label>Link to the posting</label><input name="posting_url" type="url"></div>
+      <div><label>Apply by</label><input name="application_deadline" type="date"></div>
+      <div><label>Where to apply (link)</label><input name="apply_url" type="url"></div>
+      <div><label>Or email to apply</label><input name="apply_email" type="email"></div>
+    </div>
+    <div class="form-actions"><button class="primary" data-tip="Add this job to your list. Claude can then write a resume for it.">Add job</button>
+      <span class="muted small">Tip: you can also just paste links to Claude and it will fill everything in.</span></div>
+  </form>
+</details>
+{% endblock %}

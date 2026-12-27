@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}What I'm Looking For · JobFinder{% endblock %}
+{% block content %}
+<h1>What I'm looking for</h1>
+<p class="muted">Claude uses this when it goes looking for jobs and when it scores how well a job fits you. Separate items with commas.</p>
+{% if saved %}<div class="flash ok">Saved.</div>{% endif %}
+<section class="panel">
+  <form method="post" action="/preferences">
+    <div class="form-grid">
+      <div class="wide"><label>Job titles I want</label><input name="target_titles" value="{{ prefs.target_titles or '' }}" placeholder="e.g. Office Manager, Executive Assistant"></div>
+      <div class="wide"><label>Locations</label><input name="locations" value="{{ prefs.locations or '' }}" placeholder="e.g. Boston MA, within 25 miles of 02139"></div>
+      <div><label>Remote?</label><select name="remote">
+        {% for v in ['', 'any', 'remote only', 'hybrid ok', 'on-site ok', 'no remote'] %}
+        <option value="{{ v }}" {{ 'selected' if v == (prefs.remote or '') }}>{{ v or '—' }}</option>{% endfor %}</select></div>
+      <div><label>Minimum salary</label><input name="min_salary" value="{{ prefs.min_salary or '' }}" placeholder="e.g. $60,000"></div>
+      <div class="wide"><label>Keywords / industries I like</label><input name="keywords" value="{{ prefs.keywords or '' }}"></div>
+      <div class="wide"><label>Companies to skip</label><input name="excluded_companies" value="{{ prefs.excluded_companies or '' }}"></div>
+      <div class="wide"><label>Anything else Claude should know</label><textarea name="notes">{{ prefs.notes or '' }}</textarea></div>
+    </div>
+    <div class="form-actions"><button class="primary" data-tip="Save. Claude uses this the next time it looks for jobs or scores how well one fits.">Save</button></div>
+  </form>
+</section>
+{% endblock %}

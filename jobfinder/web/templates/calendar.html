@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import deadline_pill %}
+{% block title %}Calendar · JobFinder{% endblock %}
+{% block content %}
+<h1>Calendar</h1>
+<div class="grid two">
+  <section class="panel">
+    <h2>Interviews, calls &amp; follow-ups</h2>
+    {% if events %}
+    <table>
+      <tr><th>When</th><th>What</th><th>Job</th><th>Where</th></tr>
+      {% for e in events %}
+      <tr>
+        <td>{{ e.starts_at|dt }}</td>
+        <td><b>{{ EVENT_LABELS.get(e.type, e.type) }}</b>{% if e.notes %}<br><span class="small muted">{{ e.notes }}</span>{% endif %}</td>
+        <td>{% if e.job_id %}<a href="/jobs/{{ e.job_id }}#events">{{ e.company }}</a><br><span class="small muted">{{ e.job_title }}</span>{% endif %}</td>
+        <td class="small">{% if e.location and e.location.startswith('http') %}<a href="{{ e.location }}" target="_blank">Join link</a>{% else %}{{ e.location or '' }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<div class="empty">Nothing scheduled. Add interviews from a job's page, or just tell Claude.</div>{% endif %}
+  </section>
+  <section class="panel">
+    <h2>Application deadlines</h2>
+    {% if deadlines %}
+    <div class="deadline-list">
+      {% for job in deadlines %}
+      <div class="deadline-item"><div class="bar {{ job.urgency }}"></div>
+        <div class="what"><a href="/jobs/{{ job.id }}"><b>{{ job.company }}</b></a><br><span class="small muted">{{ job.title }} · {{ job.application_deadline|d }}</span></div>
+        {{ deadline_pill(job) }}</div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty">No deadlines.</div>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,127 @@
+{% from "_macros.html" import job_card, deadline_pill, apply_button %}
+
+{% if profile_empty %}
+<div class="welcome">
+  <b>Welcome! Let's get started.</b><br>
+  1. Put your resume (Word or PDF) in the <code>inbox</code> folder.<br>
+  2. Double-click <b>Open Claude</b> and say: <i>"Here's my resume, please set up my profile."</i><br>
+  3. Then tell Claude what kind of job you want, and say <i>"Find me jobs."</i>
+</div>
+{% endif %}
+
+<div class="stats">
+  <div class="stat"><b>{{ ready|length }}</b><span class="muted small">Ready to apply</span></div>
+  <div class="stat"><b>{{ in_progress|length }}</b><span class="muted small">Resumes in progress</span></div>
+  <div class="stat"><b>{{ queue|length }}</b><span class="muted small">Leads waiting</span></div>
+  <div class="stat"><b>{{ counts.applied }}</b><span class="muted small">Applied</span></div>
+  <div class="stat"><b>{{ counts.interviewing }}</b><span class="muted small">Interviewing</span></div>
+  <div class="stat"><b>{{ events|length }}</b><span class="muted small">Upcoming events</span></div>
+</div>
+<div style="height:18px"></div>
+
+<section class="panel ready-lane">
+  <h2>Ready to apply <span class="count">{{ ready|length }}</span></h2>
+  {% if ready %}
+  <div class="grid cards">
+    {% for job in ready %}
+    <div class="card {{ job.urgency if job.urgency != 'none' }}">
+      <a class="title" href="/jobs/{{ job.id }}">{{ job.title }}</a>
+      <div class="company">{{ job.company }}{% if job.location %} · {{ job.location }}{% endif %}</div>
+      <div class="row">{{ deadline_pill(job) }}
+        {% if job.apply_method %}<span class="pill grey">{{ METHOD_LABELS.get(job.apply_method, job.apply_method) }}</span>{% endif %}</div>
+      {% if job.apply_instructions %}<div class="small muted">📝 {{ job.apply_instructions }}</div>{% endif %}
+      {% if job.apply_email %}<div class="small">Send to: <b>{{ job.apply_email }}</b>{% if job.apply_subject %} · Subject: <b>{{ job.apply_subject }}</b>{% endif %}</div>{% endif %}
+      <div class="actions">
+        {{ apply_button(job, big=True) }}
+        <a class="btn" href="/jobs/{{ job.id }}#documents" data-tip="Go to this job's page to download the resume Claude tailored for it.">⬇ Resume</a>
+        <form class="inline" method="post" action="/jobs/{{ job.id }}/status">
+          <input type="hidden" name="status" value="applied"><input type="hidden" name="next" value="/">
+          <button data-tip="Click after you've sent your application. The job moves to Applied and today's date is saved.">✓ I applied</button>
+        </form>
+        <a class="btn" href="/jobs/{{ job.id }}#decline" data-tip="Turn this job down and say why. It stays saved.">✕ Not interested</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">Nothing ready yet. Finished resumes will show up here as soon as each one passes its fact check.</div>
+  {% endif %}
+</section>
+
+{% if attention %}
+<section class="panel">
+  <h2>Needs your attention <span class="count">{{ attention|length }}</span></h2>
+  <div class="grid cards">{% for job in attention %}{{ job_card(job) }}{% endfor %}</div>
+</section>
+{% endif %}
+
+<div class="grid two">
+  <section class="panel">
+    <h2>Application deadlines</h2>
+    <div class="legend muted" style="margin-bottom:8px">
+      <span><span class="pill green">more than a week</span></span>
+      <span><span class="pill amber">within 7 days</span></span>
+      <span><span class="pill red">within 2 days</span></span>
+      <span><span class="pill overdue">passed</span></span>
+    </div>
+    {% if deadlines %}
+    <div class="deadline-list">
+      {% for job in deadlines %}
+      <div class="deadline-item">
+        <div class="bar {{ job.urgency }}"></div>
+        <div class="what">
+          <a href="/jobs/{{ job.id }}"><b>{{ job.title }}</b></a> <span class="muted">· {{ job.company }}</span><br>
+          <span class="small muted">Apply by {{ job.application_deadline|d }} · {{ STATUS_LABELS[job.status] }}</span>
+        </div>
+        {{ deadline_pill(job) }}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty">No open jobs with deadlines.</div>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Coming up</h2>
+    {% if events %}
+    <div class="deadline-list">
+      {% for e in events %}
+      <div class="deadline-item">
+        <div class="what">
+          <b>{{ EVENT_LABELS.get(e.type, e.type) }}</b>{% if e.company %} · <a href="/jobs/{{ e.job_id }}">{{ e.company }}</a>{% endif %}<br>
+          <span class="small">{{ e.starts_at|dt }}</span>
+          {% if e.location %}<br><span class="small muted">{% if e.location.startswith('http') %}<a href="{{ e.location }}" target="_blank">Join link</a>{% else %}{{ e.location }}{% endif %}</span>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty">No interviews or calls scheduled. Tell Claude when one is booked.</div>{% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Resume pipeline</h2>
+  <div class="pipeline">
+    <div class="stage"><h3>Waiting ({{ queue|length }})</h3>
+      {% for j in queue[:8] %}<div class="mini"><a href="/jobs/{{ j.id }}">{{ j.title }}</a> <span class="muted">· {{ j.company }}</span></div>{% endfor %}
+      {% if queue|length > 8 %}<div class="mini muted">+{{ queue|length - 8 }} more</div>{% endif %}
+    </div>
+    {% for st in ['drafting', 'review', 'fact_check'] %}
+    {% set items = in_progress|selectattr('status', 'equalto', st)|list %}
+    <div class="stage"><h3>{{ STATUS_LABELS[st] }} ({{ items|length }})</h3>
+      {% for j in items %}<div class="mini"><a href="/jobs/{{ j.id }}">{{ j.title }}</a> <span class="muted">· {{ j.company }}</span></div>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Recent activity</h2>
+  {% if activity %}
+  <ul class="activity">
+    {% for a in activity %}
+    <li><span class="muted small">{{ a.ts|dt }}</span> · <b>{{ a.agent }}</b>
+      {% if a.company %}<a href="/jobs/{{ a.job_id }}">{{ a.company }}</a>:{% endif %} {{ a.detail or a.action }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<div class="empty">No activity yet.</div>{% endif %}
+</section>

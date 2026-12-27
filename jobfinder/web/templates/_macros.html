@@ -1,0 +1,41 @@
+{% macro deadline_pill(job) -%}
+  {% if job.days_left is not none and job.urgency != 'none' %}
+    <span class="pill {{ job.urgency }}" title="Apply by {{ job.application_deadline|d }}">
+      {{ days_text(job.days_left) }}</span>
+  {% elif job.application_deadline %}
+    <span class="pill grey">deadline {{ job.application_deadline|d }}</span>
+  {% endif %}
+{%- endmacro %}
+
+{% macro status_pill(job) -%}
+  <span class="pill {{ 'blue' if job.status == 'ready' else 'grey' }}">{{ STATUS_LABELS[job.status] }}</span>
+{%- endmacro %}
+
+{% macro apply_button(job, big=False) -%}
+  {% set link = apply_link(job) %}
+  {% if link %}
+    <a class="btn primary {{ 'big' if big }}" href="{{ link }}" target="_blank" rel="noopener"
+       data-tip="{% if link.startswith('mailto:') %}Opens a new email to {{ job.apply_email }} with the subject filled in. Remember to attach your resume before sending.{% else %}Opens the employer's application page in a new tab, where you upload your resume and submit.{% endif %}">
+      {% if link.startswith('mailto:') %}✉ Email application{% else %}Apply ↗{% endif %}</a>
+  {% else %}
+    <span class="pill warn" data-tip="We don't know where to apply yet. Ask Claude to find it, or paste the link into this job's details.">No apply link yet</span>
+  {% endif %}
+{%- endmacro %}
+
+{% macro job_card(job, show_status=True, declined=None) -%}
+<div class="card {{ job.urgency }}">
+  <div class="row" style="justify-content: space-between">
+    <a class="title" href="/jobs/{{ job.id }}">{{ job.title }}</a>
+    {% if job.fit_score is not none %}<span class="pill grey" data-tip="How well this job matches your profile and what you're looking for (0-100). Higher is better.">fit {{ job.fit_score }}</span>{% endif %}
+  </div>
+  <div class="company">{{ job.company }}{% if job.location %} · {{ job.location }}{% endif %}</div>
+  <div class="row">
+    {% if show_status %}{{ status_pill(job) }}{% endif %}
+    {{ deadline_pill(job) }}
+    {% if job.needs_apply_info %}<span class="pill warn">needs apply info</span>{% endif %}
+  </div>
+  {% if job.needs_attention %}<div class="attention small">⚠ {{ job.needs_attention }}</div>{% endif %}
+  {% if declined and declined.reason %}<div class="small muted">Why: {{ declined.reason }}</div>{% endif %}
+  {% if job.status in PIPELINE_STATUSES or job.status == 'ready' %}<div class="small"><a href="/jobs/{{ job.id }}#decline" data-tip="Turn this job down and say why. It stays saved.">✕ Not interested</a></div>{% endif %}
+</div>
+{%- endmacro %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}My Profile · JobFinder{% endblock %}
+{% macro field_label(f) %}{{ {'experience_id': 'Job (id)', 'start_date': 'Start', 'end_date': 'End', 'sort_order': 'Order (0 = newest)', 'source_quote': 'From my resume (exact words)', 'date_obtained': 'Obtained'}.get(f, f.replace('_', ' ')|capitalize) }}{% endmacro %}
+{% macro item_fields(section, item) %}
+  <div class="form-grid">
+  {% for f in SECTION_FIELDS[section] %}
+    {% if f in ['description', 'details', 'text', 'source_quote'] %}
+      <div class="wide"><label>{{ field_label(f) }}</label><textarea name="{{ f }}" style="min-height:60px">{{ item[f] or '' }}</textarea></div>
+    {% elif f == 'experience_id' %}
+      <div><label>Job</label><select name="experience_id"><option value="">(general)</option>
+        {% for x in p.experience %}<option value="{{ x.id }}" {{ 'selected' if item.experience_id == x.id }}>{{ x.employer }} — {{ x.title }}</option>{% endfor %}</select></div>
+    {% else %}
+      <div><label>{{ field_label(f) }}</label><input name="{{ f }}" value="{{ item[f] if item[f] is not none else '' }}"></div>
+    {% endif %}
+  {% endfor %}
+  </div>
+{% endmacro %}
+
+{% block content %}
+<h1>My Profile</h1>
+<p class="muted">This is the single source of truth. Every resume Claude writes is checked against what's here, so keep it accurate. You can edit anything, or ask Claude to update it for you.</p>
+{% if saved %}<div class="flash ok">Saved.</div>{% endif %}
+
+<section class="panel">
+  <h2>Basics</h2>
+  <form method="post" action="/profile">
+    <div class="form-grid">
+      {% for f in ['full_name', 'email', 'phone', 'location', 'linkedin', 'website', 'headline'] %}
+      <div><label>{{ f.replace('_', ' ')|capitalize }}</label><input name="{{ f }}" value="{{ p.profile[f] or '' }}"></div>
+      {% endfor %}
+      <div class="wide"><label>Summary</label><textarea name="summary">{{ p.profile.summary or '' }}</textarea></div>
+    </div>
+    <div class="form-actions"><button class="primary" data-tip="Save your name, contact details and summary.">Save basics</button></div>
+  </form>
+</section>
+
+{% set all_achievements = [] %}
+{% for x in p.experience %}{% for a in x.achievements %}{% set _ = all_achievements.append(a) %}{% endfor %}{% endfor %}
+{% for a in p.other_achievements %}{% set _ = all_achievements.append(a) %}{% endfor %}
+
+{% for section, title, items in [
+    ('experience', 'Work experience', p.experience),
+    ('achievements', 'Achievements', all_achievements),
+    ('education', 'Education', p.education),
+    ('skills', 'Skills', p.skills),
+    ('certifications', 'Certifications & licenses', p.certifications)] %}
+<section class="panel" id="{{ section }}">
+  <h2>{{ title }} <span class="count">{{ items|length }}</span></h2>
+  {% for item in items %}
+  <details class="item-form">
+    <summary>
+      {% if section == 'experience' %}{{ item.title }} — {{ item.employer }} <span class="muted small">{{ item.start_date or '' }}–{{ item.end_date or '' }}</span>
+      {% elif section == 'achievements' %}{{ item.text[:110] }}{% if item.text|length > 110 %}…{% endif %}
+      {% elif section == 'education' %}{{ item.degree or '' }} {{ item.field or '' }} — {{ item.institution }}
+      {% elif section == 'skills' %}{{ item.name }} <span class="muted small">{{ item.category or '' }}</span>
+      {% else %}{{ item.name }} <span class="muted small">{{ item.issuer or '' }}</span>{% endif %}
+    </summary>
+    <form method="post" action="/profile/{{ section }}" style="margin-top:10px">
+      <input type="hidden" name="id" value="{{ item.id }}">
+      {{ item_fields(section, item) }}
+      <div class="form-actions"><button class="primary" data-tip="Save changes to this entry. Future resumes will use the updated facts.">Save</button>
+        <button class="danger" formaction="/profile/{{ section }}/{{ item.id }}/delete" data-tip="Remove this entry. Claude won't use it in resumes anymore.">Delete</button></div>
+    </form>
+  </details>
+  {% else %}<div class="empty">Nothing here yet.</div>{% endfor %}
+  <details>
+    <summary>+ Add</summary>
+    <form method="post" action="/profile/{{ section }}" class="item-form" style="margin-top:8px">
+      {{ item_fields(section, {}) }}
+      <div class="form-actions"><button class="primary" data-tip="Add this to your profile so Claude can use it in resumes.">Add</button></div>
+    </form>
+  </details>
+</section>
+{% endfor %}
+
+{% if p.source_documents %}
+<section class="panel">
+  <h2>Original documents</h2>
+  <ul>{% for s in p.source_documents %}<li>{{ s.name }} <span class="muted small">({{ s.kind }}, added {{ s.added_at|dt }})</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}
