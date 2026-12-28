@@ -11,3 +11,4 @@ inbox/*
 desktop.ini
 .env
 .claude/scheduled_tasks.lock
+logs/
