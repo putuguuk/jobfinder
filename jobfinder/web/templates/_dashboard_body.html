@@ -36,7 +36,7 @@
         <a class="btn" href="/jobs/{{ job.id }}#documents" data-tip="Go to this job's page to download the resume Claude tailored for it.">⬇ Resume</a>
         <form class="inline" method="post" action="/jobs/{{ job.id }}/status">
           <input type="hidden" name="status" value="applied"><input type="hidden" name="next" value="/">
-          <button data-tip="Click after you've sent your application. The job moves to Applied and today's date is saved.">✓ I applied</button>
+          <button data-tip="Click after you've sent your application. The job moves to Applied and today's date is saved.">Mark as applied</button>
         </form>
         <a class="btn" href="/jobs/{{ job.id }}#decline" data-tip="Turn this job down and say why. It stays saved.">✕ Not interested</a>
       </div>

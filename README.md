@@ -19,7 +19,7 @@ and interviews. You can see it all on a simple dashboard.
 
 ## The dashboard
 - **Ready to apply**: each job has an **Apply** button (it opens the application page,
-  or an email that's already addressed), your tailored **Resume**, and **✓ I applied**.
+  or an email that's already addressed), your tailored **Resume**, and **Mark as applied**.
 - **Deadlines** are color coded: green = more than a week, amber = within 7 days,
   red = within 2 days, grey = passed.
 - **Coming up** shows your interviews and calls.

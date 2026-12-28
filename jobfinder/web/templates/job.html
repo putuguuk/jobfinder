@@ -22,7 +22,7 @@
       {% if job.posting_url %}<a class="btn big" href="{{ job.posting_url }}" target="_blank" rel="noopener" data-tip="Opens the original job listing in a new tab.">View posting ↗</a>{% endif %}
       {% if job.status in ['ready', 'lead', 'drafting', 'review', 'fact_check'] %}
       <form class="inline" method="post" action="/jobs/{{ job.id }}/status">
-        <input type="hidden" name="status" value="applied"><button class="btn big" data-tip="Click after you've sent your application. The job moves to Applied and today's date is saved.">✓ I applied</button></form>
+        <input type="hidden" name="status" value="applied"><button class="btn big" data-tip="Click after you've sent your application. The job moves to Applied and today's date is saved.">Mark as applied</button></form>
       {% endif %}
     </div>
   </div>

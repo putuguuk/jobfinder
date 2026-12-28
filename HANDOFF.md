@@ -103,7 +103,7 @@ repo needs changing.
 - [ ] Do a small batch first: find or ingest about 5 jobs and run the pipeline so she
       sees cards move from waiting → writing → review → fact check → **Ready to apply**,
       each with its Apply button and resume download.
-- [ ] Show her the loop: click **Apply** → submit → click **✓ I applied** (or just tell
+- [ ] Show her the loop: click **Apply** → submit → click **Mark as applied** (or just tell
       Claude). When an interview gets booked, tell Claude and it shows up under
       "Coming up".
 
