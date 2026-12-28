@@ -1,6 +1,7 @@
 """Render a structured resume (JSON) to a clean, ATS-friendly .docx."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from docx import Document
@@ -176,6 +177,42 @@ def render_resume(resume: dict, profile: dict, out_path: str | Path) -> Path:
             _heading(doc, sec["heading"])
             for item in sec["items"]:
                 _bullet(doc, item)
+
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(out)
+    return out
+
+
+def render_letter(text: str, profile: dict, out_path: str | Path) -> Path:
+    """Render a cover letter: name and contact header from the profile, then the text.
+    Blank lines separate paragraphs, single newlines are kept, **bold** is bold."""
+    prof = profile.get("profile", {}) if "profile" in profile else profile
+    doc = Document()
+    for s in doc.sections:
+        s.page_width, s.page_height = Inches(8.5), Inches(11)
+        s.top_margin = s.bottom_margin = Inches(0.8)
+        s.left_margin = s.right_margin = Inches(1)
+    normal = doc.styles["Normal"]
+    normal.font.name = "Calibri"
+    normal.element.rPr.rFonts.set(qn("w:eastAsia"), "Calibri")
+    normal.font.size = Pt(10.5)
+
+    p = doc.add_paragraph()
+    _spacing(p, after=0)
+    r = p.add_run(prof.get("full_name") or "")
+    r.bold = True
+    r.font.size = Pt(16)
+    bits = [prof.get(k) for k in ("location", "phone", "email", "linkedin", "website")]
+    p = doc.add_paragraph("  |  ".join(b for b in bits if b))
+    _spacing(p, after=12)
+
+    for block in re.split(r"\n\s*\n", text.replace("\r\n", "\n").strip()):
+        p = doc.add_paragraph()
+        _spacing(p, after=7)
+        for i, part in enumerate(re.split(r"\*\*(.+?)\*\*", block.strip())):
+            if part:
+                p.add_run(part).bold = bool(i % 2)
 
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)

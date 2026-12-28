@@ -158,7 +158,12 @@ def job_detail(request: Request, job_id: int, saved: int = 0, error: str = ""):
     job = db.get_job(job_id)
     drafts = [d for d in job["documents"] if d["kind"] == "draft"]
     resumes = [d for d in job["documents"] if d["kind"] == "resume"]
+    letters = [{"label": label.capitalize(),
+                "files": [d for d in job["documents"] if d["kind"] == kind],
+                "drafts": [d for d in job["documents"] if d["kind"] == f"{kind}_draft"]}
+               for kind, label in db.LETTER_KINDS.items()]
     return render(request, "job.html", page="jobs", job=job, drafts=drafts,
+                  letters=[x for x in letters if x["files"] or x["drafts"]],
                   resumes=resumes, activity=db.recent_activity(50, job_id),
                   saved=saved, error=error, reasons=DECLINE_REASONS,
                   declined=db.decline_reasons().get(job_id))

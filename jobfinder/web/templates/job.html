@@ -2,6 +2,21 @@
 {% from "_macros.html" import deadline_pill, status_pill, apply_button %}
 {% block title %}{{ job.title }} · {{ job.company }}{% endblock %}
 {% block content %}
+{% macro checks_table(drafts) %}
+      <table>
+        <tr><th>Draft</th><th>Fact check</th><th>Review</th></tr>
+        {% for d in drafts|reverse %}
+        <tr>
+          <td>v{{ d.version }}<br><span class="muted small">{{ d.created_at|dt }}</span></td>
+          <td>{% if d.fact_check_status == 'pass' %}<span class="pill green">passed</span>{% elif d.fact_check_status == 'fail' %}<span class="pill red">issues found</span>{% else %}<span class="muted">—</span>{% endif %}
+            {% if d.fact_check_notes %}<details><summary class="small">notes</summary><pre class="notes">{{ d.fact_check_notes }}</pre></details>{% endif %}</td>
+          <td>{% if d.review_score is not none %}<span class="pill grey">{{ d.review_score }}/100</span>{% else %}<span class="muted">—</span>{% endif %}
+            {% if d.review_notes %}<details><summary class="small">notes</summary><pre class="notes">{{ d.review_notes }}</pre></details>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table>
+{% endmacro %}
+
 <p><a href="/jobs">← All jobs</a></p>
 {% if saved %}<div class="flash ok">Saved.</div>{% endif %}
 {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
@@ -70,19 +85,18 @@
 
       {% if drafts %}
       <h2 style="margin-top:14px">Drafts &amp; checks</h2>
-      <table>
-        <tr><th>Draft</th><th>Fact check</th><th>Review</th></tr>
-        {% for d in drafts|reverse %}
-        <tr>
-          <td>v{{ d.version }}<br><span class="muted small">{{ d.created_at|dt }}</span></td>
-          <td>{% if d.fact_check_status == 'pass' %}<span class="pill green">passed</span>{% elif d.fact_check_status == 'fail' %}<span class="pill red">issues found</span>{% else %}<span class="muted">—</span>{% endif %}
-            {% if d.fact_check_notes %}<details><summary class="small">notes</summary><pre class="notes">{{ d.fact_check_notes }}</pre></details>{% endif %}</td>
-          <td>{% if d.review_score is not none %}<span class="pill grey">{{ d.review_score }}/100</span>{% else %}<span class="muted">—</span>{% endif %}
-            {% if d.review_notes %}<details><summary class="small">notes</summary><pre class="notes">{{ d.review_notes }}</pre></details>{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </table>
+      {{ checks_table(drafts) }}
       {% endif %}
+
+      {% for l in letters %}
+      <h2 style="margin-top:14px">{{ l.label }}</h2>
+        {% for d in l.files|reverse %}
+        <div style="margin-bottom:6px"><a class="btn {{ 'primary' if loop.first }}" href="/documents/{{ d.id }}">⬇ {{ d.path.replace('\\', '/').split('/')[-1] }}</a>
+          <span class="muted small">from draft v{{ d.version }} · {{ d.created_at|dt }}</span></div>
+        {% else %}<div class="empty">Still being written and checked.</div>
+        {% endfor %}
+        {% if l.drafts %}{{ checks_table(l.drafts) }}{% endif %}
+      {% endfor %}
     </section>
 
     <section class="panel">

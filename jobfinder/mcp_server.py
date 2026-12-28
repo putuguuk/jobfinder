@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,7 @@ except ImportError:  # mcp 1.x
     from mcp.server.fastmcp.exceptions import ToolError
 
 from . import ROOT, db
-from .docx_render import RESUME_SCHEMA_DOC, extract_text, render_resume
+from .docx_render import RESUME_SCHEMA_DOC, extract_text, render_letter as render_letter_docx, render_resume
 
 mcp = _Server("jobfinder", log_level="WARNING", instructions=(
     "Job search database for this workspace. The profile tables are the user's single "
@@ -297,6 +298,67 @@ def render_resume_docx(job_id: int, version: int | None = None) -> str:
     out = Path(job["folder_path"]) / f"Resume - {safe(name)} - {safe(job['company'])}.docx"
     render_resume(draft["resume"], profile, out)
     return _j(db.add_resume_document(job_id, draft["version"], str(out)))
+
+
+# ------------------------------------------------------------------ letters
+
+@_tool()
+def save_letter(job_id: int, text: str, kind: str = "cover_letter") -> str:
+    """Save the next version of a cover letter or online-form answers.
+    kind: cover_letter | form_answers. Plain text: blank line between paragraphs,
+    **bold** allowed in cover letters. Don't include her name and contact block at the
+    top of a cover letter; it's added from the profile. Returns the version number
+    and the word and character counts."""
+    return _j(db.save_letter(job_id, text, kind))
+
+
+@_tool()
+def get_letter(job_id: int, kind: str = "cover_letter", version: int | None = None) -> str:
+    """Get a cover letter or form answers (latest if version omitted) with its review and
+    fact-check results. kind: cover_letter | form_answers."""
+    return _j(db.get_letter(job_id, kind, version))
+
+
+@_tool()
+def record_letter_review(job_id: int, version: int, score: int, notes: str,
+                         kind: str = "cover_letter") -> str:
+    """Record the reviewer's score (0-100) and edits for a cover letter or form answers."""
+    return _j(db.record_letter_review(job_id, version, score, notes, kind))
+
+
+@_tool()
+def record_letter_fact_check(job_id: int, version: int, passed: bool, notes: str,
+                             kind: str = "cover_letter") -> str:
+    """Record the fact checker's verdict for a cover letter or form answers."""
+    return _j(db.record_letter_fact_check(job_id, version, passed, notes, kind))
+
+
+@_tool()
+def render_letter(job_id: int, kind: str = "cover_letter", version: int | None = None) -> str:
+    """Create the finished file she sends: a Word cover letter, or a .txt of form answers
+    to paste. Refused unless that version PASSED the fact check, the letter has been
+    reviewed, and the application hasn't been sent. Earlier finished files are moved to
+    the job folder's 'old' folder so only the current one is left."""
+    letter = db.letter_to_render(job_id, kind, version)
+    job = db.get_job(job_id)
+    profile = db.get_profile()
+    safe = lambda s: re.sub(r'[<>:"/\\|?*]+', "", s).strip()
+    who = f"{safe(profile['profile'].get('full_name') or 'Me')} - {safe(job['company'])}"
+    name = f"Cover Letter - {who}.docx" if kind == "cover_letter" else f"Form Answers - {who}.txt"
+    out = Path(job["folder_path"]) / name
+    earlier = ["Cover Letter*.docx"] if kind == "cover_letter" else ["Form Answers*.txt",
+                                                                     "Online form answer*.txt"]
+    for prev in [p for pattern in earlier for p in out.parent.glob(pattern)]:
+        old = out.parent / "old"
+        old.mkdir(exist_ok=True)
+        kept = old / f"{prev.stem} ({datetime.now():%Y-%m-%d %H%M%S}){prev.suffix}"
+        prev.rename(kept)
+        db.move_document(str(prev), str(kept))
+    if kind == "cover_letter":
+        render_letter_docx(letter["text"], profile, out)
+    else:
+        out.write_text(letter["text"] + "\n", encoding="utf-8")
+    return _j(db.add_letter_document(job_id, kind, letter["version"], str(out)))
 
 
 @_tool()

@@ -34,6 +34,10 @@ PIPELINE_STATUSES = ["lead", "drafting", "review", "fact_check"]
 OPEN_STATUSES = PIPELINE_STATUSES + ["ready"]          # deadline still matters
 ACTIVE_STATUSES = OPEN_STATUSES + ["applied", "interviewing", "offer"]
 APPLY_METHODS = ["online_form", "ats_portal", "email", "recruiter", "other"]
+# Letters are versioned like resumes. In documents.kind, "<kind>_draft" is a working
+# version and "<kind>" is the finished file she sends.
+LETTER_KINDS = {"cover_letter": "cover letter", "form_answers": "form answers"}
+SENT_STATUSES = ["applied", "interviewing", "offer", "rejected"]
 EVENT_TYPES = ["interview", "phone_screen", "call", "follow_up", "deadline", "other"]
 
 PROFILE_FIELDS = ["full_name", "email", "phone", "location", "linkedin", "website",
@@ -497,6 +501,12 @@ def set_status(job_id: int, status: str, note: str | None = None, agent: str = "
         if not any(d["kind"] == "resume" for d in job["documents"]):
             problems.append("no rendered resume — run render_resume_docx after the "
                             "fact check passes")
+        for kind, label in LETTER_KINDS.items():
+            drafts = [d["version"] for d in job["documents"] if d["kind"] == f"{kind}_draft"]
+            done = [d["version"] for d in job["documents"] if d["kind"] == kind]
+            if drafts and max(drafts) > max(done, default=0):
+                problems.append(f"the latest {label} (v{max(drafts)}) isn't finished — "
+                                "review it, fact-check it, then run render_letter")
         if problems:
             raise JobFinderError("Cannot mark ready: " + "; ".join(problems))
     extra = {}
@@ -750,6 +760,118 @@ def add_resume_document(job_id: int, version: int, path: str) -> dict:
         c.execute("INSERT INTO activity_log (job_id, agent, action, detail, ts) "
                   "VALUES (?, 'resume-writer', 'rendered', ?, ?)",
                   (job_id, f"Resume .docx created from draft v{version}", now()))
+    return {"document_id": did, "path": path}
+
+
+def _letter_label(kind: str) -> str:
+    if kind not in LETTER_KINDS:
+        raise JobFinderError(f"Unknown letter kind '{kind}'. Use one of {list(LETTER_KINDS)}")
+    return LETTER_KINDS[kind]
+
+
+def _letter_row(job_id: int, kind: str, version: int | None) -> dict:
+    label = _letter_label(kind)
+    q = "SELECT * FROM documents WHERE job_id=? AND kind=?"
+    args: list[Any] = [job_id, f"{kind}_draft"]
+    if version:
+        q += " AND version=?"
+        args.append(version)
+    with connect() as c:
+        r = c.execute(q + " ORDER BY version DESC LIMIT 1", args).fetchone()
+    if not r:
+        raise JobFinderError(f"No {label} found for job {job_id}"
+                             + (f" version {version}" if version else ""))
+    return dict(r)
+
+
+def save_letter(job_id: int, text: str, kind: str = "cover_letter",
+                agent: str = "cover-letter-writer") -> dict:
+    label = _letter_label(kind)
+    if not isinstance(text, str) or not text.strip():
+        raise JobFinderError(f"The {label} text is empty")
+    job = get_job(job_id)
+    folder = _job_folder(job)
+    version = 1 + max([d["version"] for d in job["documents"]
+                       if d["kind"] == f"{kind}_draft"], default=0)
+    while (folder / f"{kind}_v{version}.md").exists():  # never overwrite an older file
+        version += 1
+    path = folder / f"{kind}_v{version}.md"
+    path.write_text(text.strip() + "\n", encoding="utf-8")
+    with connect() as c:
+        did = c.execute("INSERT INTO documents (job_id, kind, version, path, created_at) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        (job_id, f"{kind}_draft", version, str(path), now())).lastrowid
+    log_activity(job_id, agent, "draft", f"Saved {label} v{version}")
+    return {"document_id": did, "kind": kind, "version": version, "path": str(path),
+            "words": len(text.split()), "characters": len(text.strip())}
+
+
+def get_letter(job_id: int, kind: str = "cover_letter", version: int | None = None) -> dict:
+    row = _letter_row(job_id, kind, version)
+    return {"kind": kind, "version": row["version"],
+            "fact_check_status": row["fact_check_status"],
+            "fact_check_notes": row["fact_check_notes"], "review_score": row["review_score"],
+            "review_notes": row["review_notes"],
+            "text": Path(row["path"]).read_text(encoding="utf-8").strip()}
+
+
+def record_letter_fact_check(job_id: int, version: int, passed: bool, notes: str,
+                             kind: str = "cover_letter", agent: str = "fact-checker") -> dict:
+    row = _letter_row(job_id, kind, version)
+    status = "pass" if passed else "fail"
+    with connect() as c:
+        c.execute("UPDATE documents SET fact_check_status=?, fact_check_notes=? WHERE id=?",
+                  (status, notes, row["id"]))
+    heading = f"{_letter_label(kind).capitalize()} v{row['version']}: {status.upper()}"
+    log_activity(job_id, agent, "fact_check", heading)
+    _append_md(get_job(job_id), "fact_check.md", heading, notes)
+    return {"kind": kind, "version": row["version"], "fact_check_status": status}
+
+
+def record_letter_review(job_id: int, version: int, score: int, notes: str,
+                         kind: str = "cover_letter", agent: str = "resume-reviewer") -> dict:
+    row = _letter_row(job_id, kind, version)
+    score = int(score)
+    if not 0 <= score <= 100:
+        raise JobFinderError("score must be 0-100")
+    with connect() as c:
+        c.execute("UPDATE documents SET review_score=?, review_notes=? WHERE id=?",
+                  (score, notes, row["id"]))
+    heading = f"{_letter_label(kind).capitalize()} v{row['version']}: {score}/100"
+    log_activity(job_id, agent, "review", heading)
+    _append_md(get_job(job_id), "review.md", heading, notes)
+    return {"kind": kind, "version": row["version"], "review_score": score}
+
+
+def letter_to_render(job_id: int, kind: str, version: int | None = None) -> dict:
+    """The letter version to turn into a finished file, or a readable refusal."""
+    row = _letter_row(job_id, kind, version)
+    label = f"{_letter_label(kind)} v{row['version']}"
+    job = get_job(job_id)
+    if job["status"] in SENT_STATUSES:
+        raise JobFinderError(f"This application was already sent (status {job['status']}), "
+                             f"so the finished {_letter_label(kind)} can't be replaced.")
+    if row["fact_check_status"] != "pass":
+        raise JobFinderError(f"The {label} has fact_check_status={row['fact_check_status']!r}; "
+                             "only fact-checked (pass) versions can be finished.")
+    if not any(d["review_score"] is not None for d in job["documents"]
+               if d["kind"] == f"{kind}_draft"):
+        raise JobFinderError(f"The {label} was never reviewed. Run resume-reviewer on it first.")
+    return get_letter(job_id, kind, row["version"])
+
+
+def move_document(old_path: str, new_path: str) -> None:
+    with connect() as c:
+        c.execute("UPDATE documents SET path=? WHERE path=?", (new_path, old_path))
+
+
+def add_letter_document(job_id: int, kind: str, version: int, path: str) -> dict:
+    with connect() as c:
+        did = c.execute("INSERT INTO documents (job_id, kind, version, path, "
+                        "fact_check_status, created_at) VALUES (?, ?, ?, ?, 'pass', ?)",
+                        (job_id, kind, version, path, now())).lastrowid
+    log_activity(job_id, "cover-letter-writer", "rendered",
+                 f"Finished {_letter_label(kind)} created from v{version}")
     return {"document_id": did, "path": path}
 
 
