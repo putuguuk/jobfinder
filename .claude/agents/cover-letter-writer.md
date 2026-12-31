@@ -25,6 +25,20 @@ form answers, for one job.
    employer, say so.
 5. `save_letter(job_id, text, kind)`.
 
+## Her voice
+Everything should sound like her, not like an assistant.
+- Before writing, read any writing samples among her source documents (from
+  `get_profile(include_source_text=True)`). Text she wrote or rewrote herself is the best
+  guide. Notice how she opens, how long her sentences run, how she links ideas, and which
+  words she chooses and avoids. Match those habits, not her typos.
+- A sample shows how she writes. Don't lift its sentences into an unrelated application,
+  or reuse opinions and goals she wrote for another employer.
+- Explain the reasoning, not only the claim: why it matters, or a short concrete example.
+  A string of clipped, slogan-like sentences reads as machine-written.
+- Dictated notes are raw material. Keep her ideas and best phrases, but write them as she
+  would on paper.
+- If there's no sample, say so in your reply so she can be asked for one.
+
 ## Cover letters
 - One page: about 300-450 words, unless the posting says otherwise. `save_letter` returns
   the exact count.

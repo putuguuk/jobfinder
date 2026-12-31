@@ -33,12 +33,14 @@ knows how applicant tracking systems (ATS) parse and rank resumes.
 
 ## Cover letters and form answers
 1. Don't change the job's status. `get_job`, `get_letter(job_id, kind)` (note the
-   version), `get_profile`, and `get_draft` for the resume it will travel with.
+   version), `get_profile(include_source_text=True)`, and `get_draft` for the resume it
+   will travel with. Read any writing sample among the source documents.
 2. Score 0-100:
    - Answers what the posting asks, or the exact form question (30)
    - Specific evidence for this job, strongest first (25)
    - Adds to the resume instead of repeating it, and doesn't contradict it (15)
-   - Voice: warm, plain and human; no clichés, flattery or generic lines (15)
+   - Voice: sounds like her own writing samples; warm, plain and human; no clichés,
+     flattery, generic lines or strings of clipped sentences (15)
    - Length, opening, closing, spelling and grammar (15)
 3. `record_letter_review(job_id, version, score, notes, kind)`, with notes in the same
    format as above.
